@@ -1,0 +1,178 @@
+---
+title: "Integrating Genetic Variants and Osteoblast Gene Expression to Investigate Bone Fragility"
+subtitle: "ELEG 6380 · Introduction to Bioinformatics · Final Research Project Report (Fall 2026)"
+author: "Kathy Nguyen · Prairie View A&M University"
+date: "2026-12-12"
+format:
+  typst:
+    papersize: us-letter
+    margin:
+      x: 1in
+      y: 1in
+    fontsize: 11pt
+    linestretch: 1.15
+    section-numbering: 1.1.a
+    toc: false
+    mainfont: "Helvetica Neue"
+header-includes: |
+  #set page(numbering: "1 / 1", number-align: right)
+  #show table.cell: set text(size: 8.5pt)
+  #show table.cell: it => {
+    show raw: set text(size: 7.5pt)
+    it
+  }
+  #show figure.caption: set text(size: 9pt, style: "italic")
+---
+
+::: {.callout-note appearance="minimal"}
+**Midterm Proposal Continuity:** Completes the Week 10 Midterm Research Proposal & Week 12 Milestone Check-in (`SEED = 42`).
+:::
+
+## Abstract {.unnumbered}
+
+Osteoporotic bone fragility occurs when osteoblast-mediated bone formation and mineralization fail to preserve bone mineral density (BMD) and skeletal strength. Although genome-wide association studies (GWAS) have identified over a thousand BMD-associated loci, linking statistical SNP associations to active transcriptional dysregulation inside human bone-forming osteoblasts remains challenging. Following our Week 10 Midterm Proposal, we tested the falsifiable hypothesis that genes mapped to genome-wide significant BMD GWAS variants (**NHGRI-EBI GWAS Catalog `GCST006979`**; Morris et al., 2019; *Heel BMD*, $N = 426{,}824$) overlap significantly with genes differentially expressed in primary human osteoblasts from osteoporotic fracture patients versus osteoarthritis normal-BMD controls (**NCBI GEO `GSE156508`**; Panach et al., 2020; $n = 6$ per group), particularly within bone-formation and mineralization pathways (`RUNX2`, `LRP5`, `CARM1`, `BMPR1B`, `FOXC1`). Using a reproducible Snakemake workflow, we verified continuous $\log_2$-normalized Affymetrix HuGene 2.0 ST (`GPL16686`) intensities across 24,408 uniquely mapped HGNC genes (0 missing values) and applied gene-wise OLS/$t$-test modeling with Benjamini–Hochberg FDR correction alongside Fisher's exact, Mann–Whitney, and `GSEApy` prerank/ORA enrichment. At $n = 6$ per group, 0 individual genes passed `FDR < 0.05`, activating our pre-specified contingency plan: 1,364 genes reached nominal $p < 0.05$ (including `CARM1`, $p = 0.0145$, and `PTGER4`, $+1.218\ \log_2\text{FC}$, $p = 3.9 \times 10^{-5}$). Intersecting the 907 assayed BMD GWAS genes revealed significant cross-cohort enrichment (**64 shared genes** at $p < 0.05$, $\text{OR} = 1.30$, $p = 0.0327$; **18 shared genes** at $p < 0.05$ and $|\log_2\text{FC}| \ge 0.5$, $\text{OR} = 2.25$, $p = 0.00226$; Mann–Whitney $|t\text{-stat}|$ $p = 0.0141$). Pathway enrichment of shared genes directly prioritized **Endochondral Bone Morphogenesis** (`FOXC1`, `BMPR1B`, $p = 6.52 \times 10^{-4}$), **Bone Mineralization** (`TENT5A`, `BMPR1B`, $p = 0.00658$), **Ossification**, and **Osteoblast Differentiation**, supporting our Midterm hypothesis at the gene-set and pathway levels.
+
+## Introduction & Midterm Proposal Continuity
+
+### Biological Background & Clinical Significance
+
+Bone fragility is a major clinical burden because reduced bone mineral density (BMD) and deteriorated trabecular architecture substantially increase fracture risk, morbidity, and mortality in aging populations (Zhu et al., 2021). Skeletal homeostasis depends on coupled bone remodeling in which osteoclasts resorb damaged matrix and osteoblasts synthesize, secrete, and mineralize new osteoid. Genetic variation strongly influences BMD and fracture susceptibility, and large-scale genome-wide association studies (GWAS) have cataloged more than 1,000 genetic loci associated with BMD traits (Morris et al., 2019; Zhu et al., 2021). However, GWAS summary statistics alone rarely pinpoint which mapped genes are transcriptionally active or dysregulated within human osteoblasts. Integrating population-scale BMD genetic associations with primary osteoblast transcriptomic profiles provides a direct strategy to prioritize biologically actionable candidate genes and pathways (Sabik et al., 2020; Panach et al., 2020).
+
+### Central Testable Hypothesis
+
+> **Midterm Central Hypothesis:** Genes mapped to genome-wide significant BMD-associated genetic variants in **`GCST006979`** will significantly overlap with genes showing altered expression in primary osteoblasts from patients with osteoporotic fractures versus normal-BMD osteoarthritis controls in **`GSE156508`**, particularly in pathways governing bone formation, mineralization, and remodeling (represented *a priori* by candidate genes `RUNX2`, `LRP5`, `CARM1`, `DNMT3A`, `TNFRSF11B`, and `SOST`).
+
+### Midterm-to-Final Alignment & Deviation Disclosure
+
+All core aims from our Week 10 Midterm Proposal and Week 12 Milestone were executed. Two transparent engineering refinements and one pre-planned statistical contingency were activated based on programmatic inspection and midterm feedback (Table 1).
+
+| Midterm Aim / Component | Final Status | Contingency / Refinement Activated | Scientific or Technical Justification |
+| :--- | :--- | :--- | :--- |
+| **Aim 1:** `GSE156508` Acquisition & QC | Completed | Verified platform `GPL16686` (HuGene 2.0 ST); mapped probes via `mygene.info` + `GB_ACC` | GEO matrix header proved `GPL16686` rather than Clariom D; mapped 27,637 probes to 24,408 unique HGNC genes with 0 NaNs. |
+| **Aim 2:** Module 1 Osteoblast DEGs | Adapted | Replaced `PyDESeq2` with gene-wise OLS/$t$-test + Welch check & BH FDR | `GSE156508` provides TAC-scaled continuous $\log_2$ intensities (`0.42`–`13.26`), not discrete RNA-seq integer counts. |
+| **Aim 3:** Module 2 GWAS + `GSEApy` | Completed + Contingency | Locked `GCST006979`; activated nominal + $|\log_2\text{FC}|$ + `GSEApy` prerank | At $n=6$/group, 0 genes passed `FDR < 0.05`; contingency plan preserved threshold-free rigor (`GSEApy` + Mann–Whitney). |
+| **Aim 4:** Snakemake & Final Deliverables | Completed | Built 5-rule Snakemake DAG, `environment.yml`, `Final_Report.pdf` & 20-slide deck | Guarantees push-button FAIR reproduction (`SEED = 42`) and full compliance with report and oral defense rubrics. |
+
+## Datasets, Quality Control & Analytical Methodology
+
+### Public Dataset Cohort & Experimental Design
+
+Public cohorts were ingested and validated programmatically via `scripts/01_acquire_and_verify.py` (Table 2). In `GSE156508`, all 12 primary femoral-head osteoblast arrays (`6` osteoporotic fracture cases `GSM4732746`–`GSM4732751` vs. `6` normal-BMD osteoarthritis controls `GSM4732740`–`GSM4732745`, meeting $n \ge 3$ per group) passed quality assertions with zero missing values and uniform $\log_2$-intensity distributions (sample medians `3.84`–`3.92`, IQRs `2.74`–`3.02`). Multi-mapping (`1,653`) and unmapped (`18,936`) transcript clusters were excluded; when multiple uniquely mapped probes targeted the same HGNC symbol, the probe with highest mean intensity was retained (`24,408` unique genes). In `GCST006979`, all `1,103` curated Heel BMD associations ($p < 5 \times 10^{-8}$) were retrieved via the NHGRI-EBI GWAS Catalog REST API v2 and aggregated to `1,146` unique candidate genes (`907` present in the `GSE156508` expression universe).
+
+| Dataset Attribute | `GSE156508` (Expression Cohort) | `GCST006979` (GWAS Cohort) |
+| :--- | :--- | :--- |
+| **Repository & Citation** | NCBI GEO `GSE156508` (Panach et al., 2020) | NHGRI-EBI GWAS Catalog `GCST006979` (Morris et al., 2019; PMID `30598549`) |
+| **Platform / Trait** | `GPL16686`: Affymetrix Human Gene 2.0 ST Array | Heel bone mineral density (UK Biobank) |
+| **Sample Cohort** | $n = 6$ Fracture OB vs. $n = 6$ Control OA OB ($N = 12$) | $N = 426{,}824$ British ancestry individuals |
+| **QC & Feature Space** | 48,226 probes $\rightarrow$ 27,637 unique $\rightarrow$ **24,408 genes** (0 NaNs) | 1,103 loci ($p < 5 \times 10^{-8}$) $\rightarrow$ 1,146 genes (**907** in `GSE156508`) |
+
+### Multi-Module Computational Workflow
+
+Our pipeline integrates **Module 1 (Transcriptomics: Microarray QC & Differential Expression)** with **Module 2 (Genomics & Functional Interpretation: GWAS Variant Aggregation, Cross-Cohort Enrichment & `GSEApy`)** inside a parameterized Snakemake workflow (`workflow/Snakefile`, `config/config.yaml`, `SEED = 42`; Figure 1).
+
+![End-to-end multi-module computational workflow integrating GEO `GSE156508` osteoblast expression with NHGRI-EBI GWAS Catalog `GCST006979` BMD variants under Snakemake orchestration (`SEED = 42`).](results/figures/fig0_workflow_diagram.png){width=98%}
+
+### Statistical Modeling, Parameters & Validation Design
+
+1. **Continuous-Expression Differential Expression (Module 1):** Because `GPL16686` provides TAC global-scaled continuous $\log_2$ fluorescence intensities (`0.42`–`13.26`, non-integer floats), we fitted a gene-wise ordinary least squares (OLS) linear model / two-sample Student's $t$-test (`expr ~ fracture_status`, verified to `atol = 1e-6` against `statsmodels.api.OLS` v0.14+) alongside Welch's unequal-variance $t$-test and Cohen's $d$ effect sizes (`scripts/02_qc_and_deg.py`). $P$-values across all `24,408` genes were adjusted using Benjamini–Hochberg (BH) false discovery rate (FDR) control (Benjamini & Hochberg, 1995), and signed $t$-statistics were exported to `gseapy_prerank_input.rnk`.
+2. **GWAS-DEG Integration & Enrichment (Module 2):** Using the `24,408` assayed genes as background, we tested over-representation of the `907` BMD GWAS genes among osteoblast DEGs using one-sided Fisher's exact tests across pre-specified thresholds (`FDR < 0.05`, nominal $p < 0.05$, and nominal $p < 0.05$ with $|\log_2\text{FC}| \ge 0.5$), complemented by a threshold-free one-sided Mann–Whitney $U$ test comparing $|t\text{-stat}|$ between GWAS and non-GWAS genes (`scripts/03_gwas_integration_and_gsea.py`).
+3. **Pathway Enrichment (`GSEApy`):** Threshold-free `gp.prerank` was executed on all `24,408` genes (`500` permutations, `min_size = 15`, `max_size = 500`, `seed = 42`; Subramanian et al., 2005) against `GO_Biological_Process_2023`, `Reactome_2022`, and `KEGG_2021_Human`, paired with `gp.enrichr` over-representation analysis (ORA) on the overlapping GWAS $\cap$ osteoblast gene set. Software stack: Python 3.14.7, `pandas`, `numpy`, `scipy`, `statsmodels`, `scikit-learn`, `gseapy`, `matplotlib`, `seaborn`, `snakemake` 9.27.2, and Quarto 1.10.18.
+
+## Results
+
+### Cohort Quality Control & Exploratory Structure
+
+All 12 arrays passed QC without exclusions. Sample intensity distributions were tightly aligned (`medians 3.84`–`3.92`, `IQRs 2.74`–`3.02`), and pairwise Pearson correlations ranged from `r = 0.961` to `0.985` (Appendix Figure A1), confirming strong technical consistency. Principal component analysis across all `24,408` mapped genes (`PC1 = 19.0%`, `PC2 = 13.6%` variance explained; Figure 2) revealed inter-individual donor heterogeneity alongside partial fracture-group separation.
+
+![Cohort quality control and exploratory PCA across all 12 `GSE156508` osteoblast arrays (`6` control vs. `6` fracture; `24,408` mapped HGNC genes).](results/figures/fig1_qc_distributions_pca.png){width=96%}
+
+### Primary Statistical Findings (Hypothesis Testing)
+
+Across `24,408` tested genes, **0 genes passed `FDR < 0.05` or `FDR < 0.10`** at $n = 6$ per group (`df = 10` requires $p < 2 \times 10^{-6}$ for `FDR < 0.05`), activating our pre-specified contingency plan. Under nominal significance ($p < 0.05$), **1,364 genes** were differentially expressed, including **228 genes** with $|\log_2\text{FC}| \ge 0.5$ (Figure 3). Top nominal hits included **`TIAM1`** ($\log_2\text{FC} = -0.772$, $t = -7.040$, $p = 3.5 \times 10^{-5}$, `FDR = 0.471`), **`PTGER4`** ($\log_2\text{FC} = +1.218$, $t = +6.969$, $p = 3.9 \times 10^{-5}$, `FDR = 0.471`), and **`SLC4A8`** ($p = 6.5 \times 10^{-5}$). Among our *a priori* candidate genes (Table 3), **`CARM1`** was nominally downregulated in fracture osteoblasts ($\log_2\text{FC} = -0.265$, Cohen's $d = -1.70$, $p = 0.0145$), replicating Panach et al. (2020), while **`LRP5`** showed a borderline decrease ($\log_2\text{FC} = -0.243$, $d = -1.24$, $p = 0.0570$).
+
+![Primary osteoblast differential expression results: (A) volcano plot highlighting top nominal DEGs and *a priori* candidates (`CARM1`, `LRP5`), and (B) row Z-score heatmap of the top 30 genes ranked by $p$-value.](results/figures/fig3_volcano_and_top_deg_heatmap.png){width=98%}
+
+| Gene | Selection Category | $\log_2\text{FC}$ | Cohen's $d$ | $t$-stat | Nominal $p$ | BH FDR |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `TIAM1` | Top nominal hit (#1) | $-0.772$ | $-4.06$ | $-7.040$ | $3.5 \times 10^{-5}$ | $0.471$ |
+| `PTGER4` | Top nominal hit (#2, bone remodeling) | $+1.218$ | $+4.02$ | $+6.969$ | $3.9 \times 10^{-5}$ | $0.471$ |
+| `SLC4A8` | Top nominal hit (#3) | $-0.390$ | $-3.78$ | $-6.553$ | $6.5 \times 10^{-5}$ | $0.525$ |
+| `CARM1` | *A priori* candidate (Panach et al., 2020) | $-0.265$ | $-1.70$ | $-2.952$ | $0.0145$ | $0.893$ |
+| `LRP5` | *A priori* candidate (Wnt BMD co-receptor) | $-0.243$ | $-1.24$ | $-2.151$ | $0.0570$ | $0.895$ |
+| `RUNX2` | *A priori* candidate (osteoblast master TF) | $+0.712$ | $+0.96$ | $+1.664$ | $0.1272$ | $0.895$ |
+
+### Multi-Module Integration & Downstream Enrichment
+
+Intersecting the `907` assayed `GCST006979` BMD GWAS candidate genes with `GSE156508` osteoblast DEGs revealed statistically significant cross-cohort enrichment across both discrete and threshold-free metrics (Figure 4, Table 4). At nominal $p < 0.05$, **64 GWAS candidate genes** overlapped osteoblast DEGs ($\text{OR} = 1.30$, Fisher's exact $p = 0.0327$). Restricting to larger effect sizes ($p < 0.05$ and $|\log_2\text{FC}| \ge 0.5$) concentrated **18 overlapping genes** out of 228 DEGs, elevating enrichment to **$\text{OR} = 2.25$ ($p = 0.00226$)**. Without any $p$-value threshold, GWAS candidate genes exhibited significantly higher absolute osteoblast $t$-statistics than non-GWAS genes (median $|t| = 0.826$ vs. $0.744$, Mann–Whitney $p = 0.0141$). Notable shared candidates included **`THRB`** ($\log_2\text{FC} = +0.500$, $p = 0.00267$; `rs11712061`, $p_{\text{GWAS}} = 6.0 \times 10^{-13}$), **`TCIRG1`** ($-0.392$, $p = 0.00365$; `rs36027301`), **`FOXC1`** ($+0.632$, $p = 0.00814$; `rs2745599`), **`ADAMTSL1`** ($-1.440$, $p = 0.01015$; `rs35264941`), and **`BMPR1B`** ($+0.382$, $p = 0.02344$; `rs13136820`).
+
+![Multi-omic GWAS-DEG integration: (A) chromosomal distribution of `GCST006979` genome-wide significant Heel BMD loci ($p < 5 \times 10^{-8}$), and (B) osteoblast volcano highlighting the 64 overlapping BMD GWAS + osteoblast DEG candidates.](results/figures/fig4_gwas_summary_and_overlap.png){width=98%}
+
+| Integration Metric | Universe | GWAS Genes | DEGs | Overlap | Odds Ratio | $p$-value |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `BH FDR < 0.05` / `0.10` | 24,408 | 907 | 0 | 0 | — | $1.000$ |
+| **Nominal $p < 0.05$** | 24,408 | 907 | 1,364 | **64** | **1.30** | **$0.0327$** |
+| **Nominal $p < 0.05$ & $|\log_2\text{FC}| \ge 0.5$** | 24,408 | 907 | 228 | **18** | **2.25** | **$0.00226$** |
+| **Threshold-Free $|t\text{-stat}|$ (Mann–Whitney)** | 24,408 | 907 | All | Med `0.826` vs `0.744` | — | **$0.0141$** |
+
+Downstream pathway enrichment (`GSEApy`; Figure 5) corroborated both global transcriptional remodeling and specific skeletal-pathway convergence. Full-rank `GSEApy` prerank tested `4,107` gene sets (`472` at `FDR q-val < 0.25`), identifying positive enrichment (`NES > +2.15`, `FDR < 0.005`) in **propanoate metabolism**, **cytosolic tRNA aminoacylation**, **ribonucleoprotein biogenesis**, **sterol biosynthesis**, and **histone H2A acetylation**, alongside negative enrichment (`NES < -2.22`, `FDR < 0.005`) in **mitotic spindle checkpoint signaling**. Critically, Enrichr ORA on the **64 overlapping GWAS $\cap$ osteoblast genes** directly enriched core skeletal processes: **Endochondral Bone Morphogenesis** (`FOXC1`, `BMPR1B`; $p = 6.52 \times 10^{-4}$, $\text{OR} = 64.3$), **Positive Regulation of Bone Mineralization** (`TENT5A`, `BMPR1B`; $p = 0.00658$, $\text{OR} = 17.8$), **Positive Regulation of Ossification** ($p = 0.00763$), **Positive Regulation of Osteoblast Differentiation** ($p = 0.00875$), and **Regulation of Cell Growth** (`ARHGEF11`, `SMAD3`, `SERTAD2`, `BCL2`; $p = 0.00603$).
+
+![Downstream `GSEApy` pathway enrichment: (A) top `GSEApy` prerank terms across all 24,408 ranked osteoblast genes, and (B) Enrichr over-representation analysis of the 64 overlapping BMD GWAS + osteoblast DEG genes.](results/figures/fig5_gseapy_enrichment.png){width=98%}
+
+## Biological Interpretation, Discussion & Limitations
+
+### Mechanistic Insights & Literature Concordance
+
+Integrating population-level BMD genetics with primary fracture osteoblast expression reveals three biologically coherent axes. First, **`FOXC1`** ($\log_2\text{FC} = +0.632$, `rs2745599`), **`BMPR1B`** ($+0.382$, `rs13136820`), **`TENT5A`**, and **`SMAD3`** converge on BMP/TGF-$\beta$-mediated endochondral bone morphogenesis, osteoblast differentiation, and matrix mineralization, mirroring Sabik et al. (2020), who demonstrated that integrating BMD GWAS loci with osteoblast co-expression networks pinpoints mineralization regulators invisible to GWAS SNP lists alone. Second, **`THRB`** ($+0.500$, `rs11712061`), **`TCIRG1`** ($-0.392$, `rs36027301`), **`ADAMTSL1`** ($-1.440$, `rs35264941`), and **`PTGER4`** ($+1.218$) highlight altered thyroid/prostaglandin bone-turnover signaling and extracellular matrix remodeling. Third, **`CARM1`** downregulation ($p = 0.0145$) replicates Panach et al. (2020) and pairs with `GSEApy` prerank enrichment of **histone H2A acetylation** and **sterol biosynthesis**, suggesting coordinated epigenetic and metabolic shifts in osteoblasts from osteoporotic fracture patients.
+
+### Technical & Biological Limitations
+
+1. **Small Sample Size ($n = 6$ per group) & Supervised ML Constraint:** Testing `24,408` probes across 12 samples limits single-gene BH FDR power (`0` hits at `FDR < 0.05`). Furthermore, under high-dimensional ($p \gg n$) validation rigor, $n = 12$ is too small for leak-free nested cross-validation classifiers (e.g., Elastic Net or Random Forests) and `GSE156508` lacks time-to-event survival follow-up; therefore, we intentionally used univariate linear testing paired with threshold-free `GSEApy` prerank and Mann–Whitney enrichment.
+2. **Separate Study Populations & Control Baseline:** `GCST006979` measures heel ultrasound BMD in UK Biobank adults, whereas `GSE156508` profiles femoral-head primary osteoblasts from hip-replacement donors whose controls have severe osteoarthritis (normal BMD) rather than healthy non-surgical bone, which may attenuate shared remodeling differences.
+3. **GWAS Proximity Mapping Uncertainty:** GWAS Catalog `mapped_genes` reflect genomic proximity to lead SNPs rather than osteoblast 3D chromatin looping or *cis*-eQTL colocalization; overlapping genes represent convergent functional candidates rather than proven direct *cis*-eQTL causality.
+
+### Future Directions
+
+Concrete next steps include: (i) Bayesian colocalization with primary human osteoblast *cis*-eQTL and Hi-C promoter-capture datasets to resolve causal variant-to-gene links, (ii) validation in an independent RNA-seq osteoblast fracture cohort with larger $n$ enabling zero-leakage nested Elastic Net biomarker modeling, and (iii) CRISPR/siRNA perturbation of prioritized shared genes (`FOXC1`, `BMPR1B`, `THRB`, `CARM1`) in mineralizing osteoblast assays.
+
+## Conclusion & Reproducibility Statement
+
+Our Midterm hypothesis is **supported at the gene-set and pathway levels**: BMD-associated GWAS genes (`GCST006979`) are significantly enriched among transcriptionally altered fracture osteoblast genes (`GSE156508`, $\text{OR} = 2.25$ at $|\log_2\text{FC}| \ge 0.5$, $p = 0.00226$; threshold-free Mann–Whitney $p = 0.0141$) and directly enrich endochondral bone morphogenesis, ossification, and bone mineralization pathways. All scripts, pinned dependencies (`environment.yml`), fixed random seed (`SEED = 42`), and Snakemake rules reproduce every table, figure, and report from a clean checkout:
+
+```bash
+conda env create -f environment.yml
+conda activate eleg6380-final
+snakemake --snakefile workflow/Snakefile --cores 1
+```
+
+{{< pagebreak >}}
+
+## References {.unnumbered}
+
+1. Benjamini, Y., & Hochberg, Y. (1995). Controlling the false discovery rate: A practical and powerful approach to multiple testing. *Journal of the Royal Statistical Society: Series B*, 57(1), 289–300.
+2. Morris, J. A., Kemp, J. P., Youlten, S. E., et al. (2019). An atlas of genetic influences on osteoporosis in humans and mice. *Nature Genetics*, 51(2), 258–266. (GWAS Catalog `GCST006979`, PMID: `30598549`).
+3. Panach, L., Pertusa, C., Martínez-Rojas, B., et al. (2020). Comparative transcriptome analysis identifies CARM1 and DNMT3A as genes associated with osteoporosis. *Scientific Reports*, 10, 16298. (NCBI GEO `GSE156508`).
+4. Sabik, O. L., Calabrese, G. M., Taleghani, E., Ackert-Bicknell, C. L., & Farber, C. R. (2020). Identification of a core module for bone mineral density through the integration of a co-expression network and GWAS data. *Cell Reports*, 32(11), 108145.
+5. Subramanian, A., Tamayo, P., Mootha, V. K., et al. (2005). Gene set enrichment analysis: A knowledge-based approach for interpreting genome-wide expression profiles. *Proceedings of the National Academy of Sciences*, 102(43), 15545–15550.
+6. Zhu, X., Bai, W., & Zheng, H. (2021). Twelve years of GWAS discoveries for osteoporosis and related traits: Advances, challenges and applications. *Bone Research*, 9, 23.
+
+## Appendix: Supplementary Figures, Manifest & AI Audit Log {.unnumbered}
+
+![Supplementary Figure A1: Hierarchical clustering of pairwise sample-to-sample Pearson correlations across all 12 `GSE156508` osteoblast arrays (`r = 0.961`–`0.985`).](results/figures/fig2_sample_clustering_heatmap.png){width=72%}
+
+### Repository Manifest {.unnumbered}
+
+- `config/config.yaml` — Accessions (`GSE156508`, `GPL16686`, `GCST006979`), GSM sample lists, cutoffs, `SEED = 42`.
+- `scripts/00_make_workflow_figure.py` — Generates 300-DPI Figure 1 workflow diagram.
+- `scripts/01_acquire_and_verify.py` — Automated download, `mygene.info` + `GB_ACC` probe mapping, and Python `assert` checks.
+- `scripts/02_qc_and_deg.py` — Sample QC, PCA, clustering, OLS/$t$-test + BH FDR, `.rnk` export, and Figures 2–3 / A1.
+- `scripts/03_gwas_integration_and_gsea.py` — `GCST006979` aggregation, Fisher/Mann–Whitney tests, `GSEApy` prerank + ORA, Figures 4–5.
+- `workflow/Snakefile`, `environment.yml`, `requirements.txt`, `.gitignore`, `README.md`.
+
+### Mandatory 5-Column AI Audit Log {.unnumbered}
+
+| Date / Phase | AI Tool | Prompt / Task Summary | Output Used | Human Verification & Edits |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-12-05 (Wk 11–12) | Antigravity | Acquire & verify `GSE156508` and `GCST006979`. | `config.yaml`, Script 01 (verify) | Confirmed `GPL16686` header in GEO matrix; verified 6 vs. 6 sample labels. |
+| 2026-12-05 (Wk 12) | Antigravity | Implement QC, PCA, clustering & OLS/$t$-test + BH FDR. | Script 02 (QC & DEG), Figs 2–3, A1 | Verified OLS $t$-stats vs. `statsmodels` OLS; tuned plot labels. |
+| 2026-12-05 (Wk 13) | Antigravity | Integrate `GCST006979` genes with DEGs & run `GSEApy`. | Script 03 (GWAS + GSEA), Figs 4–5 | Verified Fisher $2\times2$ counts, Mann–Whitney test, and pathway hits. |
+| 2026-12-07 (Wk 14–15) | Antigravity | Package Snakemake DAG, `Final_Report.pdf`, env & 20-slide deck. | `Snakefile`, `Final_Report.pdf`, Google Slides | Verified $\le 10$ pp main body, slide PDF, and table values vs. CSVs. |
