@@ -1,0 +1,17 @@
+metric,value
+GEO Accession,GSE156508
+GEO Platform,GPL16686 (Affymetrix Human Gene 2.0 ST Array)
+Control Samples (n >= 3),6
+Fracture Samples (n >= 3),6
+Total Probes,48226
+Uniquely Mapped Probes,27637
+Unique HGNC Genes Collapsed,24408
+Missing Values in Matrix,0
+Expression Intensity Range (log2),0.42 to 13.26 (median 3.00)
+GWAS Catalog Study Accession,GCST006979
+GWAS Disease/Trait,Heel bone mineral density
+GWAS Discovery Sample Size,"426,824 British ancestry individuals"
+GWAS PubMed ID,30598549
+GWAS Curated Associations,1103
+GWAS Significant Associations (p < 5e-8),1103
+GWAS Unique Mapped Candidate Genes,1146

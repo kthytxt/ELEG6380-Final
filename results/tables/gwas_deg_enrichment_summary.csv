@@ -1,0 +1,5 @@
+deg_definition,universe_genes,gwas_genes_in_universe,deg_count,overlap_count,odds_ratio,fisher_p_greater
+FDR < 0.05,24408,907,0,0,,1.0
+FDR < 0.10,24408,907,0,0,,1.0
+Nominal p < 0.05,24408,907,1364,64,1.2965270553882653,0.03274248208920646
+Nominal p < 0.05 & |log2FC| >= 0.5,24408,907,228,18,2.245637152498795,0.002257406513467768

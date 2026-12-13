@@ -1,0 +1,148 @@
+import sys
+
+configfile: "config/config.yaml"
+
+PYTHON = sys.executable
+GEO = config["geo"]["accession"]
+GWAS = config["gwas"]["study_accession"]
+
+rule all:
+    input:
+        "results/tables/data_verification_summary.csv",
+        "results/tables/deg_full_results.csv",
+        "results/tables/integrated_overlap_genes.csv",
+        "results/tables/gseapy_prerank_results.csv",
+        "results/figures/fig0_workflow_diagram.png",
+        "results/figures/fig1_qc_distributions_pca.png",
+        "results/figures/fig2_sample_clustering_heatmap.png",
+        "results/figures/fig3_volcano_and_top_deg_heatmap.png",
+        "results/figures/fig4_gwas_summary_and_overlap.png",
+        "results/figures/fig5_gseapy_enrichment.png",
+        "reports/week12_milestone.html",
+        "reports/final_report.html",
+        "Final_Report.pdf",
+        "reports/ELEG6380_Final_Oral_Defense_Kathy_Nguyen.pptx"
+
+
+rule make_workflow_figure:
+    input:
+        script="scripts/00_make_workflow_figure.py"
+    output:
+        "results/figures/fig0_workflow_diagram.png"
+    shell:
+        "{PYTHON} {input.script}"
+
+
+rule acquire_and_verify:
+    input:
+        config="config/config.yaml",
+        script="scripts/01_acquire_and_verify.py"
+    output:
+        meta=f"data/processed/{GEO}_metadata.csv",
+        expr=f"data/processed/{GEO}_gene_expression.csv",
+        probe_map=f"data/processed/{GEO}_probe_to_gene.csv",
+        gwas_meta=f"data/processed/{GWAS}_study_metadata.json",
+        gwas_assoc=f"data/processed/{GWAS}_associations.csv",
+        summary="results/tables/data_verification_summary.csv"
+    shell:
+        "{PYTHON} {input.script} --config {input.config}"
+
+
+rule qc_and_deg:
+    input:
+        config="config/config.yaml",
+        script="scripts/02_qc_and_deg.py",
+        meta=f"data/processed/{GEO}_metadata.csv",
+        expr=f"data/processed/{GEO}_gene_expression.csv"
+    output:
+        qc="results/tables/qc_sample_summary.csv",
+        pca="results/tables/pca_coordinates.csv",
+        corr="results/tables/sample_correlation.csv",
+        deg="results/tables/deg_full_results.csv",
+        rnk="results/tables/gseapy_prerank_input.rnk",
+        cand="results/tables/candidate_genes_deg.csv",
+        fig1="results/figures/fig1_qc_distributions_pca.png",
+        fig2="results/figures/fig2_sample_clustering_heatmap.png",
+        fig3="results/figures/fig3_volcano_and_top_deg_heatmap.png"
+    shell:
+        "{PYTHON} {input.script} --config {input.config}"
+
+
+rule integrate_and_gsea:
+    input:
+        config="config/config.yaml",
+        script="scripts/03_gwas_integration_and_gsea.py",
+        deg="results/tables/deg_full_results.csv",
+        gwas_assoc=f"data/processed/{GWAS}_associations.csv"
+    output:
+        gwas_genes="results/tables/gwas_candidate_genes.csv",
+        integrated="results/tables/integrated_gene_table.csv",
+        overlap="results/tables/integrated_overlap_genes.csv",
+        enrich="results/tables/gwas_deg_enrichment_summary.csv",
+        prerank="results/tables/gseapy_prerank_results.csv",
+        ora="results/tables/gseapy_ora_overlap_results.csv",
+        fig4="results/figures/fig4_gwas_summary_and_overlap.png",
+        fig5="results/figures/fig5_gseapy_enrichment.png"
+    shell:
+        "{PYTHON} {input.script} --config {input.config}"
+
+
+rule render_milestone_report:
+    input:
+        qmd="reports/week12_milestone.qmd",
+        summary="results/tables/data_verification_summary.csv",
+        deg="results/tables/deg_full_results.csv",
+        fig1="results/figures/fig1_qc_distributions_pca.png",
+        fig2="results/figures/fig2_sample_clustering_heatmap.png",
+        fig3="results/figures/fig3_volcano_and_top_deg_heatmap.png"
+    output:
+        "reports/week12_milestone.html"
+    shell:
+        "quarto render {input.qmd} --to html --embed-resources"
+
+
+rule render_final_report:
+    input:
+        qmd="reports/final_report.qmd",
+        summary="results/tables/data_verification_summary.csv",
+        deg="results/tables/deg_full_results.csv",
+        overlap="results/tables/integrated_overlap_genes.csv",
+        prerank="results/tables/gseapy_prerank_results.csv",
+        fig1="results/figures/fig1_qc_distributions_pca.png",
+        fig2="results/figures/fig2_sample_clustering_heatmap.png",
+        fig3="results/figures/fig3_volcano_and_top_deg_heatmap.png",
+        fig4="results/figures/fig4_gwas_summary_and_overlap.png",
+        fig5="results/figures/fig5_gseapy_enrichment.png"
+    output:
+        "reports/final_report.html"
+    shell:
+        "quarto render {input.qmd} --to html --embed-resources"
+
+
+rule render_final_pdf:
+    input:
+        qmd="Final_Report.qmd",
+        fig0="results/figures/fig0_workflow_diagram.png",
+        fig1="results/figures/fig1_qc_distributions_pca.png",
+        fig2="results/figures/fig2_sample_clustering_heatmap.png",
+        fig3="results/figures/fig3_volcano_and_top_deg_heatmap.png",
+        fig4="results/figures/fig4_gwas_summary_and_overlap.png",
+        fig5="results/figures/fig5_gseapy_enrichment.png"
+    output:
+        "Final_Report.pdf"
+    shell:
+        "quarto render {input.qmd} --to typst"
+
+
+rule build_presentation:
+    input:
+        script="scripts/04_build_presentation.py",
+        fig1="results/figures/fig1_qc_distributions_pca.png",
+        fig2="results/figures/fig2_sample_clustering_heatmap.png",
+        fig3="results/figures/fig3_volcano_and_top_deg_heatmap.png",
+        fig4="results/figures/fig4_gwas_summary_and_overlap.png",
+        fig5="results/figures/fig5_gseapy_enrichment.png"
+    output:
+        "reports/ELEG6380_Final_Oral_Defense_Kathy_Nguyen.pptx"
+    shell:
+        "{PYTHON} {input.script}"

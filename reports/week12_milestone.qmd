@@ -1,0 +1,112 @@
+---
+title: "ELEG 6380 — Week 12 Mid-Project Milestone Report"
+subtitle: "Integrating Genetic Variants and Osteoblast Gene Expression to Investigate Bone Fragility"
+author: "Kathy Nguyen"
+date: "2026-12-05"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    theme: cosmo
+    embed-resources: true
+    code-fold: true
+---
+
+## Biological Motivation, Hypothesis & Candidate Genes
+
+Osteoporotic bone fragility arises when impaired osteoblast-mediated bone formation and mineralization fail to compensate for bone resorption, lowering bone mineral density (BMD) and increasing fracture risk. While genome-wide association studies (GWAS) have cataloged hundreds of BMD-associated loci, linking genetic risk variants to transcriptional dysregulation inside human bone-forming osteoblasts remains incomplete.
+
+**Falsifiable Hypothesis:** Genes mapped to genome-wide significant BMD GWAS variants in **NHGRI-EBI GWAS Catalog study `GCST006979`** (Morris et al., 2019; *Heel bone mineral density*) will overlap significantly with genes exhibiting altered expression in primary human osteoblasts from osteoporotic fracture patients versus osteoarthritis controls (**NCBI GEO `GSE156508`**), particularly in bone-formation, mineralization, and Wnt/epigenetic pathways represented by candidate genes such as **`RUNX2`**, **`LRP5`**, and **`CARM1`** (alongside **`TNFRSF11B`** and **`SOST`**).
+
+## Dataset Selection & Programmatic Verification
+
+Both primary datasets were downloaded and verified programmatically via `scripts/01_acquire_and_verify.py` (complementing GEO2R inspection):
+
+| Verification Metric | Verified Result |
+| :--- | :--- |
+| **GEO Accession** | `GSE156508` |
+| **GEO Platform & Assay** | `GPL16686` (`[HuGene-2_0-st]` Affymetrix Human Gene 2.0 ST Array) |
+| **Control Group ($n \ge 3$)** | 6 samples (`GSM4732740`–`GSM4732745`, Osteoarthritis OB) |
+| **Fracture Group ($n \ge 3$)** | 6 samples (`GSM4732746`–`GSM4732751`, Osteoporotic Fracture OB) |
+| **Expression Matrix & Missingness** | 48,226 probes $\rightarrow$ 27,637 uniquely mapped probes $\rightarrow$ 24,408 unique HGNC genes; **0 missing values** |
+| **Normalized Scale Check** | Continuous $\log_2$-normalized intensities (`0.42` to `13.26`, median `3.00`) |
+| **GWAS Catalog Study Accession** | `GCST006979` (Morris JA et al., PubMed `30598549`) |
+| **GWAS Trait & Sample Size** | Heel bone mineral density; 426,824 British ancestry individuals |
+| **GWAS Curated Associations** | 1,103 associations ($p < 5 \times 10^{-8}$) mapping to 1,146 unique candidate genes |
+
+```bash
+# Runnable verification entry point
+python scripts/01_acquire_and_verify.py --config config/config.yaml
+```
+
+## Analytical Workflow & Statistical Model Specification
+
+Because `GSE156508` consists of **continuous $\log_2$-normalized Affymetrix microarray intensities** (rather than discrete RNA-seq counts), `PyDESeq2` negative-binomial count modeling is inappropriate. Instead, Module 1 fits a **gene-wise OLS linear model / two-sample Student's $t$-test** (`expr ~ fracture_status`, with Welch's $t$-test computed as a sensitivity check) followed by **Benjamini–Hochberg (BH) false discovery rate (FDR)** adjustment (`statsmodels.stats.multitest.multipletests`), feeding a full $t$-statistic ranked list into **`GSEApy` prerank** in Week 13.
+
+```{mermaid}
+flowchart LR
+    A["GEO GSE156508\n(GPL16686 Log2 Microarray\n6 Control vs. 6 Fracture)"] --> B["01: Python Verification\n& Probe-to-Gene Mapping\n(24,408 Unique Genes)"]
+    C["GWAS Catalog GCST006979\n(Heel BMD, N=426,824\n1,103 Loci, p < 5e-8)"] --> B
+    B --> D["02: QC, PCA, Clustering\n& OLS/t-test + BH FDR"]
+    D --> E["03: GSEApy Prerank\n& Gene-Level Overlap\n(Fisher Exact + ORA)"]
+    E --> F["04-05: Snakemake DAG\n& Final Quarto HTML"]
+```
+
+## Week 12 Quality Control, Clustering & Preliminary Differential Expression
+
+### Sample Distributions, PCA, and Hierarchical Clustering
+
+Per-sample intensity boxplots show tightly aligned medians (`3.84`–`3.92`) and interquartile ranges (`2.74`–`3.02`) across all 12 arrays, confirming consistent global normalization and no gross technical outliers (`fig1_qc_distributions_pca.png`). Principal component analysis (`PC1 = 19.0%`, `PC2 = 13.6%`) and pairwise Pearson correlation clustering (`r = 0.961`–`0.985`, `fig2_sample_clustering_heatmap.png`) reveal high global transcriptome similarity with partial group mixing along PC1/PC2—expected for primary human osteoblast cultures across heterogeneous donors.
+
+![Per-sample log2 expression distributions (left) and PCA across all 24,408 mapped genes (right).](../results/figures/fig1_qc_distributions_pca.png){width=96%}
+
+![Hierarchical clustering of sample-to-sample Pearson correlations across GSE156508.](../results/figures/fig2_sample_clustering_heatmap.png){width=82%}
+
+### Preliminary Differential Expression & Contingency Activation
+
+Across 24,408 unique HGNC genes, **0 genes reached `FDR < 0.05` or `FDR < 0.10`**, whereas **1,364 genes reached nominal $p < 0.05$** (and 228 genes met nominal $p < 0.05$ with $|\log_2\text{FC}| \ge 0.5$). As anticipated in the proposal's **Feasibility & Contingency Plan** for $n = 6$ per group, this triggers effect-size and pathway-level reporting while explicitly flagging single-gene results as exploratory.
+
+![Volcano plot of fracture vs. control osteoblast expression (left) and row Z-score heatmap of the top 30 genes by p-value (right).](../results/figures/fig3_volcano_and_top_deg_heatmap.png){width=98%}
+
+Top 10 preliminary differentially expressed genes by $p$-value:
+
+| Gene | $\log_2\text{FC}$ (Fracture $-$ Control) | $t$-statistic | Nominal $p$-value | BH FDR |
+| :--- | :---: | :---: | :---: | :---: |
+| `TIAM1` | $-0.772$ | $-7.040$ | $3.5 \times 10^{-5}$ | $0.471$ |
+| `PTGER4` | $+1.218$ | $+6.969$ | $3.9 \times 10^{-5}$ | $0.471$ |
+| `SLC4A8` | $-0.390$ | $-6.553$ | $6.5 \times 10^{-5}$ | $0.525$ |
+| `PTPN6` | $-0.328$ | $-5.425$ | $2.9 \times 10^{-4}$ | $0.893$ |
+| `P2RY6` | $-0.425$ | $-5.410$ | $3.0 \times 10^{-4}$ | $0.893$ |
+| `SPINK14` | $-0.158$ | $-5.356$ | $3.2 \times 10^{-4}$ | $0.893$ |
+| `INSYN2B` | $-0.415$ | $-5.334$ | $3.3 \times 10^{-4}$ | $0.893$ |
+| `NLRP9` | $-0.172$ | $-5.238$ | $3.8 \times 10^{-4}$ | $0.893$ |
+| `MIR4306` | $-0.442$ | $-5.194$ | $4.1 \times 10^{-4}$ | $0.893$ |
+| `TASP1` | $+0.367$ | $+5.178$ | $4.1 \times 10^{-4}$ | $0.893$ |
+
+Selected a priori candidate osteoblast/BMD genes:
+
+| Candidate Gene | $\log_2\text{FC}$ | $t$-statistic | Nominal $p$-value | BH FDR |
+| :--- | :---: | :---: | :---: | :---: |
+| `CARM1` | $-0.265$ | $-2.952$ | $0.0145$ | $0.893$ |
+| `LRP5` | $-0.243$ | $-2.151$ | $0.0570$ | $0.895$ |
+| `RUNX2` | $+0.712$ | $+1.664$ | $0.1272$ | $0.895$ |
+| `TNFRSF11B` | $-0.722$ | $-1.250$ | $0.2396$ | $0.904$ |
+| `ALPL` | $+0.637$ | $+1.213$ | $0.2531$ | $0.906$ |
+| `SOST` | $-0.088$ | $-0.875$ | $0.4019$ | $0.936$ |
+
+Notably, **`CARM1`** ($p = 0.0145$, downregulated in fracture osteoblasts) aligns with Panach et al. (2020), and **`PTGER4`** ($\log_2\text{FC} = +1.218$, $p = 3.9 \times 10^{-5}$) is a well-established prostaglandin receptor in bone remodeling.
+
+## Troubleshooting & Plan for Weeks 13–15
+
+1. **Platform & Probe Mapping Discovery**: `GSE156508` uses `GPL16686` (Affymetrix HuGene 2.0 ST) rather than Clariom D, and its GEO platform table provides RefSeq/GenBank accessions without gene symbols. Resolved by querying `mygene.info` (`reporter.HuGene-2_1` with `GB_ACC` fallback) to map 27,637 probes cleanly to 24,408 unique genes.
+2. **Week 13**: Integrate `GCST006979` candidate genes with `GSE156508` DEGs via Fisher's exact enrichment + `GSEApy` prerank (`GO_Biological_Process_2023`, `Reactome_2022`, `KEGG_2021_Human`).
+3. **Weeks 14–15**: Package all scripts into a reproducible `Snakemake` workflow (`workflow/Snakefile`) and finalize the Week 15 Quarto report and oral defense presentation.
+
+## Mandatory 5-Column AI Audit Log
+
+| Date / Phase | AI Tool / Model | Prompt / Task Summary | Output / Contribution Used | Human Verification & Edits |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-12-05 (Week 11–12) | Antigravity AI Assistant | Scaffold workspace and build runnable Python verification script for `GSE156508` and `GCST006979`. | Generated `scripts/01_acquire_and_verify.py` and `config/config.yaml`. | Verified `GPL16686` platform ID directly from GEO series matrix header and checked 6 vs. 6 sample accessions against GEO2R screenshot. |
+| 2026-12-05 (Week 12) | Antigravity AI Assistant | Implement microarray QC, PCA, clustering, and continuous-expression OLS/$t$-test + BH FDR pipeline. | Generated `scripts/02_qc_and_deg.py` and Figures 1–3. | Checked OLS $t$-statistic parity against `statsmodels.api.OLS`, inspected Figures 1–3 visually for label collisions, and adjusted legend/annotation offsets. |
+| 2026-12-05 (Week 12) | Antigravity AI Assistant | Draft Week 12 Milestone Quarto document incorporating midterm rubric feedback and Mermaid workflow. | Generated `reports/week12_milestone.qmd` and standalone HTML. | Cross-checked every numerical table against `results/tables/*.csv` and verified standalone HTML rendering via `quarto render --embed-resources`. |
