@@ -1,0 +1,41 @@
+{
+  "initial_sample_size": "426,824 British ancestry individuals",
+  "replication_sample_size": "NA",
+  "gxe": false,
+  "gxg": false,
+  "snp_count": 13737936,
+  "imputed": true,
+  "pooled": false,
+  "accession_id": "GCST006979",
+  "full_summary_stats_available": true,
+  "user_requested": true,
+  "pubmed_id": 30598549,
+  "platforms": "NR [13737936] (imputed)",
+  "disease_trait": "Heel bone mineral density",
+  "genotyping_technologies": [
+    "Genome-wide genotyping array"
+  ],
+  "efo_traits": [
+    {
+      "efo_id": "EFO_0009270",
+      "efo_trait": "heel bone mineral density"
+    }
+  ],
+  "discovery_ancestry": [
+    "426824 European (U.K.)"
+  ],
+  "replication_ancestry": [],
+  "full_summary_stats": "http://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST006001-GCST007000/GCST006979",
+  "terms_of_license": "https://www.ebi.ac.uk/about/terms-of-use/",
+  "bg_efo_traits": [],
+  "array_manufacturer": [],
+  "_links": {
+    "self": {
+      "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/studies/GCST006979"
+    },
+    "ancestries": {
+      "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/studies/GCST006979/ancestries{?sort,direction}",
+      "templated": true
+    }
+  }
+}

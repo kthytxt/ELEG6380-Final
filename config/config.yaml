@@ -1,0 +1,36 @@
+# ELEG 6380 Final Project Configuration
+project_title: "Integrating Genetic Variants and Osteoblast Gene Expression to Investigate Bone Fragility"
+student: "Kathy Nguyen"
+course: "ELEG 6380"
+
+geo:
+  accession: "GSE156508"
+  platform: "GPL16686" # [HuGene-2_0-st] Affymetrix Human Gene 2.0 ST Array
+  control_samples:
+    - GSM4732740
+    - GSM4732741
+    - GSM4732742
+    - GSM4732743
+    - GSM4732744
+    - GSM4732745
+  fracture_samples:
+    - GSM4732746
+    - GSM4732747
+    - GSM4732748
+    - GSM4732749
+    - GSM4732750
+    - GSM4732751
+
+gwas:
+  study_accession: "GCST006979"
+  p_threshold: 5.0e-8
+
+analysis:
+  fdr_threshold: 0.05
+  nominal_p_threshold: 0.05
+  log2fc_threshold: 0.585 # ~1.5-fold change; sensitivity threshold also reported
+  gsea_gene_sets:
+    - "GO_Biological_Process_2023"
+    - "Reactome_2022"
+    - "KEGG_2021_Human"
+  seed: 42
